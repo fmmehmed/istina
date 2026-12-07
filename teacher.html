@@ -4,7 +4,7 @@
 #reportBody.overview h3 {margin:0 0 12px;color:#75e3d2}
 #reportBody.overview p {margin:8px 0;white-space:pre-wrap}
 @media(max-width:650px){#reportBody.overview {grid-template-columns:1fr}}
-</style><main><header>КМИТ × БЕЛ • УЧИТЕЛСКИ ПАНЕЛ</header><h1>Детективи на истината</h1><a href="./">Към урока</a><section id="login"><label>Имейл<input id="email" type="email"></label><label>Парола<input id="password" type="password"></label><button id="enter">Вход</button></section><p id="status" role="status"></p><button id="overview" hidden>Резултати на четирите екипа</button> <button id="resetResults" class="secondary" hidden>Изчисти резултатите</button>
+#teams summary{cursor:pointer;color:#75e3d2;font-weight:700;margin:10px 0}#teams li{white-space:pre-wrap;margin:6px 0}</style><main><header>КМИТ × БЕЛ • УЧИТЕЛСКИ ПАНЕЛ</header><h1>Детективи на истината</h1><a href="./">Към урока</a><section id="login"><label>Имейл<input id="email" type="email"></label><label>Парола<input id="password" type="password"></label><button id="enter">Вход</button></section><p id="status" role="status"></p><button id="overview" hidden>Резултати на четирите екипа</button> <button id="resetResults" class="secondary" hidden>Изчисти резултатите</button>
 <button id="undoReset" class="secondary" hidden>Отмени изчистването</button>
 <button id="logout" class="secondary" hidden>Изход</button><div class="grid" id="teams"></div><dialog id="presentation"><button id="closeReport" class="secondary">← Назад към екипите</button> <button id="fullReport">Цял екран</button><div id="reportBody"></div></dialog></main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -97,6 +97,96 @@ $('undoReset').onclick = () => {
   setReset({ from: reset.previous, previous: null }, 'Предишните резултати отново се виждат.');
 };
 
-function draw(all={}){latest=all;showReport();$('teams').replaceChildren();names.forEach((name,i)=>{const card=document.createElement('article');const h=document.createElement('h2');h.textContent='Екип '+(i+1)+' • '+name;card.append(h);const entries=Object.entries(all[i+1]||{}).sort((a,b)=>(b[1].updatedAt||0)-(a[1].updatedAt||0));if(!entries.length)card.append('Очаква участници');entries.forEach(([uid,v],j)=>{const p=document.createElement('p');p.textContent='Работно място '+(j+1)+' • Етап '+v.stage+' от 4';card.append(p);const bar=document.createElement('progress');bar.max=4;bar.value=v.stage;card.append(bar);const btn=document.createElement('button');btn.textContent='Представи екипа';btn.disabled=v.stage!==4;btn.onclick=()=>{active=[i,uid];showReport();$('presentation').showModal()};card.append(btn);for(const [k,label] of Object.entries(labels)){if(!v.answers?.[k])continue;const p=document.createElement('p');p.textContent=label+': '+v.answers[k];card.append(p)}});$('teams').append(card)})}
+function answerCounts(entries, field) {
+  const counts = new Map();
+  for (const [, submission] of entries) {
+    const value = submission.answers?.[field];
+    if (typeof value !== 'string' || !value.trim()) continue;
+    const answer = value.trim();
+    counts.set(answer, (counts.get(answer) || 0) + 1);
+  }
+  return counts;
+}
+
+function teamSummary(entries, id, wasOpen) {
+  const details = document.createElement('details');
+  details.id = id;
+  details.open = wasOpen;
+  const title = document.createElement('summary');
+  title.textContent = 'Обобщени отговори на екипа';
+  details.append(title);
+
+  for (const [field, label] of Object.entries(labels)) {
+    const counts = answerCounts(entries, field);
+    if (!counts.size) continue;
+    const heading = document.createElement('h3');
+    heading.textContent = label;
+    const list = document.createElement('ul');
+    for (const [answer, count] of counts) {
+      const item = document.createElement('li');
+      item.textContent = count > 1 ? answer + ' (' + count + ' работни места)' : answer;
+      list.append(item);
+    }
+    details.append(heading, list);
+  }
+  if (details.children.length === 1) details.append('Все още няма попълнени отговори.');
+  return details;
+}
+
+function draw(all = {}) {
+  latest = all;
+  showReport();
+  const open = new Set(Array.from($('teams').querySelectorAll('details[open]'), item => item.id));
+  $('teams').replaceChildren();
+
+  names.forEach((name, i) => {
+    const card = document.createElement('article');
+    const heading = document.createElement('h2');
+    heading.textContent = 'Екип ' + (i + 1) + ' • ' + name;
+    card.append(heading);
+
+    const entries = Object.entries(all[i + 1] || {})
+      .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+    if (!entries.length) {
+      card.append('Очаква участници');
+    } else {
+      const finished = entries.filter(([, entry]) => entry.stage === 4).length;
+      const progress = document.createElement('p');
+      progress.textContent = 'Отворили досието: ' + entries.length + ' • Завършили: ' + finished;
+      const summaryId = 'team-summary-' + i;
+      card.append(progress, teamSummary(entries, summaryId, open.has(summaryId)));
+
+      const workplaces = document.createElement('details');
+      workplaces.id = 'team-workplaces-' + i;
+      workplaces.open = open.has(workplaces.id);
+      const title = document.createElement('summary');
+      title.textContent = 'По работни места';
+      workplaces.append(title);
+      entries.forEach(([uid, entry], j) => {
+        const p = document.createElement('p');
+        p.textContent = 'Работно място ' + (j + 1) + ' • Етап ' + entry.stage + ' от 4';
+        workplaces.append(p);
+        if (entry.stage === 4) {
+          const button = document.createElement('button');
+          button.textContent = 'Покажи доклада';
+          button.onclick = () => {
+            active = [i, uid];
+            showReport();
+            $('presentation').showModal();
+          };
+          workplaces.append(button);
+        }
+        for (const [field, label] of Object.entries(labels)) {
+          if (!entry.answers?.[field]) continue;
+          const answer = document.createElement('p');
+          answer.textContent = label + ': ' + entry.answers[field];
+          workplaces.append(answer);
+        }
+      });
+      card.append(workplaces);
+    }
+    $('teams').append(card);
+  });
+}
 $('enter').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value,$('password').value);$('password').value=''}catch(e){$('status').textContent='Неуспешен вход.'}};$('logout').onclick=()=>signOut(auth);onAuthStateChanged(auth,u=>{stop?.();closeReport();latest={};submissions={};loaded=false;$('resetResults').hidden=true;$('undoReset').hidden=true;$('teams').replaceChildren();const ok=u?.uid==='39NGe1JVEucT3UN3Ctj0NdQEVtL2';$('overview').hidden=true;$('login').hidden=!!ok;$('logout').hidden=!u;$('status').textContent=ok?'Свързване…':u?'Нямате учителски достъп.':'Влезте с учителския профил.';if(ok){try{reset=JSON.parse(localStorage.getItem(resetKey))||{from:0,previous:null}}catch{reset={from:0,previous:null}}draw();stop=onValue(ref(db,'submissions'),s=>{if(!loaded)$('status').textContent='';loaded=true;submissions=s.val()||{};$('overview').hidden=false;$('resetResults').hidden=false;refreshResults()},()=>{$('status').textContent='Няма достъп до базата.'})}});
 </script></html>
