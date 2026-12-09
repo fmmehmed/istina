@@ -12,7 +12,7 @@ import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'htt
 import {getDatabase,ref,onValue} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 const app=initializeApp({"apiKey":"AIzaSyC5x7nFKGi-128GwH-f2JprSzM_PgfuPXU","authDomain":"detektivi-istina.firebaseapp.com","databaseURL":"https://detektivi-istina-default-rtdb.europe-west1.firebasedatabase.app","projectId":"detektivi-istina","appId":"1:168991516996:web:5572acfd6dcd6325164f11"}),auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id),names=["Следите на времето","Факт или мнение","Подвеждащото заглавие","Двойна проверка"],labels={q0:'Въпрос 1',q1:'Въпрос 2',q2:'Въпрос 3',url:'Източници',verdict:'Решение',e1:'Доказателство 1',e2:'Доказателство 2',summary:'Заключение',exit:'Преди да споделя'};
 function speakerReport(parent,name,claim,answers){const box=document.createElement('article');box.style.overflowWrap='anywhere';const h=document.createElement('h2');h.textContent='Извод и доказателства';box.append(h);const sub=document.createElement('h3');sub.textContent=name;box.append(sub);for(const [label,value] of [['Какво проверихме?',claim],['Какво установихме?',answers.verdict],['Доказателство 1',answers.e1],['Доказателство 2',answers.e2],['Нашите източници',answers.url],['Нашето заключение',answers.summary]]){const p=document.createElement('p'),strong=document.createElement('strong');strong.textContent=label;p.append(strong,document.createElement('br'),document.createTextNode(value||'Не е попълнено'));p.style.whiteSpace='pre-wrap';box.append(p)}const note=document.createElement('small');note.textContent='Време за представяне: 2 минути';box.append(note);parent.append(box);return box}
-const claims=["Извънредна новина! От понеделник, 14 декември 2026 г., учениците излизат в грипна ваканция! Споделете в училищните групи!","Minecraft е най-добрата игра в света и е напълно безплатна!","ШОК! Самолетният режим зарежда всеки телефон два пъти по-бързо!","От Космоса Слънцето изглежда бяло, а не жълто!"];let active=null,latest={};function showOverview() {
+const claims=["В стари учебници Плутон е деветата планета. Значи и днес планетите са девет!","Roblox е най-забавната платформа! Всички дрехи и аксесоари за аватара са безплатни.","НЕВЕРОЯТНО! Светкавицата НИКОГА не удря два пъти на едно и също място!","Октоподът има три сърца. Две изпращат кръв към хрилете, а третото към останалата част от тялото."];let active=null,latest={};function showOverview() {
   const body = $('reportBody');
   const heading = document.createElement('h2');
   heading.textContent = 'Резултати на четирите екипа';
@@ -59,7 +59,7 @@ let reset = { from: 0, previous: null };
 function currentSubmissions(all, from) {
   return Object.fromEntries(Object.entries(all).map(([team, entries]) => [
     team,
-    Object.fromEntries(Object.entries(entries || {}).filter(([, entry]) => !from || entry.updatedAt > from))
+    Object.fromEntries(Object.entries(entries || {}).filter(([, entry]) => entry.answers?.caseSet === '2026-12-11' && (!from || entry.updatedAt > from)))
   ]));
 }
 
